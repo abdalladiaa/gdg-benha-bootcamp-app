@@ -6,6 +6,8 @@ import {
   verifyEmailDto,
 } from "./auth.validation.js";
 import * as authController from "./auth.controller.js";
+import limiterMiddleWare from "../../middleware/rate-limiter.middleware.js";
+import { toMs } from "../../lib/utils/time/time.js";
 
 const authRouter = Router();
 
@@ -17,6 +19,7 @@ authRouter.patch(
 );
 authRouter.post(
   "/resend-verification",
+  limiterMiddleWare({ limit: 3, windowMs: toMs(3, "minute") }),
   validateDto(resendVerificationOtpDto),
   authController.resendVerificationOtp,
 );
