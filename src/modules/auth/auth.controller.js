@@ -1,10 +1,14 @@
 import { successResponse } from "../../lib/utils/response/success.response.js";
 import * as authServices from "./auth.service.js";
 
-export const signup = (req, res, next) => {
-  const userData = req.body;
+export const signup = async (req, res, next) => {
+  try {
+    const userData = req.body;
 
-  authServices.signup(userData); // signup services
+    await authServices.signup(userData);
 
-  successResponse({ res, message: "user created successfully", status: 201 });
+    successResponse({ res, message: "user created successfully", status: 201 });
+  } catch (err) {
+    next(err);
+  }
 };

@@ -20,6 +20,7 @@
     "ioredis": "^6.2.0",
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.11.1",
+    "nodemailer": "^10.6.7",
     "zod": "^4.6.7"
   }
 }

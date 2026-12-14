@@ -1,6 +1,7 @@
 export const GenderEnum = {
   Male: "male",
   Female: "female",
+  Other:"other"
 };
 
 export const RoleEnum = {

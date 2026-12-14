@@ -19,7 +19,7 @@ const env = {
     key: process.env.ENCRYPTION_KEY,
   },
   hash: {
-    saltRound: process.env.SALT_ROUND,
+    saltRound: Number(process.env.SALT_ROUND),
   },
   jwt: {
     accessSecretUser: process.env.JWT_ACCESS_SECRET_USER,
@@ -31,6 +31,10 @@ const env = {
   },
   redis: {
     url: process.env.REDIS_URL,
+  },
+  nodeMailer: {
+    email: process.env.EMAIL || "",
+    password: process.env.EMAIL_PASS || "",
   },
 };
 

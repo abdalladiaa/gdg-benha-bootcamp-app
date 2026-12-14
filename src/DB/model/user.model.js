@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { GenderEnum, RoleEnum } from "../../lib/enum/user.enum.js";
 
 const normalizePhone = (value) => {
   if (typeof value !== "string") return value;
@@ -50,7 +51,7 @@ const userSchema = new mongoose.Schema(
     gender: {
       type: String,
       enum: {
-        values: Object.values(gender_enum),
+        values: Object.values(GenderEnum),
         message: "Invalid gender value.",
       },
       default: null,
@@ -64,10 +65,10 @@ const userSchema = new mongoose.Schema(
     role: {
       type: String,
       enum: {
-        values: Object.values(accessRole_enum),
+        values: Object.values(RoleEnum),
         message: "Invalid user role.",
       },
-      default: accessRole_enum.user,
+      default: RoleEnum.User,
       required: true,
     },
 
@@ -104,12 +105,6 @@ const userSchema = new mongoose.Schema(
     strict: true,
   },
 );
-
-// ==================== Indexes ====================
-
-// Each email must belong to one user.
-
-userSchema.index({ email: 1 }, { unique: true });
 
 // Useful for filtering users by role and account status.
 
