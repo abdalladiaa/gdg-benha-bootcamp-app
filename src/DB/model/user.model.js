@@ -12,7 +12,7 @@ const isValidEgyptianPhone = (value) => {
   return /^01[0125]\d{8}$/.test(value);
 };
 
-const userSchema = new Schema(
+const userSchema = new mongoose.Schema(
   {
     name: {
       type: String,
@@ -118,6 +118,6 @@ userSchema.index({
   isDeleted: 1,
 });
 
-const UserModel = mongoose.models.User || mongoose.model("User", userSchema);
+const User = mongoose.models.User || mongoose.model("User", userSchema);
 
-export default UserModel;
+export default User;
