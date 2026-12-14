@@ -1,7 +1,7 @@
 import jwt from "jsonwebtoken";
 import env from "../../config/config.js";
 import { TokenEnum } from "../../enum/token.enum.js";
-import getTokenSecret from "./getTokenSecret.js";
+import getTokenSecret from "./get-token-secret.js";
 
 const expiresInByType = {
   [TokenEnum.AccessToken]: env.jwt.accessExpiresIn,

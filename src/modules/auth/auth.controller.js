@@ -24,3 +24,14 @@ export const verifyEmail = async (req, res, next) => {
     next(err);
   }
 };
+
+export const resendVerificationOtp = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+    await authServices.resendVerificationOtp(email);
+
+    successResponse({ res, message: "otp sent successfully" });
+  } catch (err) {
+    next(err);
+  }
+};

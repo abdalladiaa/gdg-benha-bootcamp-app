@@ -1,6 +1,10 @@
 import hashPassword from "../../lib/utils/hashing/hashPassword.js";
 import { OtpPurposeEnum } from "../../lib/enum/otp.enum.js";
-import createOTP from "../../lib/utils/otp/createOtp.js";
+import { newOtpTemplate } from "../../template/otp.template.js";
+import cacheClient from "../../lib/cache/init.js";
+import { emailOTPExpiresIn } from "../../lib/constants/constants.js";
+import { otpKey } from "../../lib/utils/cache/otpKey.js";
+import { sendEmailEvent } from "../../lib/utils/mail/send-mail.js";
 import generateOtp from "../../lib/utils/otp/generateOtp.js";
 import getOtp from "../../lib/utils/otp/getOtp.js";
 import AppError from "../../pkg/error/error.js";
@@ -18,13 +22,7 @@ export const signup = async (userData) => {
 
   const createdUser = await authRepo.createUser(userData);
 
-  const OTP = await generateOtp();
-
-  await createOTP({
-    email: userData.email,
-    code: OTP,
-    purpose: OtpPurposeEnum.VERIFY_EMAIL,
-  });
+  await sendOtp(userData.email, OtpPurposeEnum.VERIFY_EMAIL);
 
   return createdUser;
 };
@@ -52,7 +50,41 @@ export const verifyEmail = async (email, code) => {
     emailVerifiedAt: Date.now(),
   });
 
-  if (user) deleteOtp(email, OtpPurposeEnum.VERIFY_EMAIL);
+  if (user) await deleteOtp(email, OtpPurposeEnum.VERIFY_EMAIL);
 
   return user;
+};
+
+export const sendOtp = async (email, purpose) => {
+  if (!email) throw new AppError("Email required", 400);
+  if (!Object.values(OtpPurposeEnum).includes(purpose)) {
+    throw new AppError("Invalid OTP purpose", 400);
+  }
+  const code = await generateOtp();
+
+  await cacheClient.set(
+    otpKey(email, purpose),
+    code,
+    emailOTPExpiresIn,
+  );
+
+  const template = newOtpTemplate({ otp: code });
+  sendEmailEvent.emit("send-email", {
+    to: email,
+    subject: "Your verification code",
+    html: template,
+  });
+};
+
+export const resendVerificationOtp = async (email) => {
+  const userExist = await authRepo.findUserByEmail(email);
+
+  if (!userExist) throw new AppError("user not found", 404);
+
+  if (userExist.emailVerifiedAt !== null)
+    throw new AppError("Email already verified", 409);
+
+  await sendOtp(email, OtpPurposeEnum.VERIFY_EMAIL);
+
+  return;
 };

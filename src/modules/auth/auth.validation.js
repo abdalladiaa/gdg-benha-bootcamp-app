@@ -1,6 +1,12 @@
 import { z } from "zod";
 import { GenderEnum } from "../../lib/enum/user.enum.js";
 
+const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .email("Please provide a valid email address.");
+
 export const signupDto = z
   .object({
     name: z
@@ -8,11 +14,7 @@ export const signupDto = z
       .trim()
       .min(2, "Name must be at least 2 characters.")
       .max(80, "Name cannot exceed 80 characters."),
-    email: z
-      .string()
-      .trim()
-      .toLowerCase()
-      .email("Please provide a valid email address."),
+    email: emailSchema,
     password: z.string().min(8, "Password must be at least 8 characters."),
     confirmPassword: z.string(),
     phone: z
@@ -27,14 +29,14 @@ export const signupDto = z
   });
 
 export const verifyEmailDto = z.object({
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .email("Please provide a valid email address."),
+  email: emailSchema,
   code: z.coerce
     .number()
     .int("OTP must contain 6 digits.")
     .min(100000, "OTP must contain 6 digits.")
     .max(999999, "OTP must contain 6 digits."),
+});
+
+export const resendVerificationOtpDto = z.object({
+  email: emailSchema,
 });
