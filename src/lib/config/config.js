@@ -22,14 +22,16 @@ const env = {
     saltRound: process.env.SALT_ROUND,
   },
   jwt: {
-    accessSecret: process.env.JWT_ACCESS_SECRET || "",
+    accessSecretUser: process.env.JWT_ACCESS_SECRET_USER,
+    accessSecretCore: process.env.JWT_ACCESS_SECRET_CORE,
+    accessSecretHead: process.env.JWT_ACCESS_SECRET_HEAD,
     accessExpiresIn: Number(process.env.JWT_ACCESS_EXPIRES_IN),
-    refreshSecret: process.env.JWT_REFRESH_SECRET || "",
+    refreshSecret: process.env.JWT_REFRESH_SECRET,
     refreshExpiresIn: Number(process.env.JWT_REFRESH_EXPIRES_IN),
   },
-  redis:{
-    url:process.env.REDIS_URL
-  }
+  redis: {
+    url: process.env.REDIS_URL,
+  },
 };
 
 export default env;
