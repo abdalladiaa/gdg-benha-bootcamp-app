@@ -12,3 +12,15 @@ export const signup = async (req, res, next) => {
     next(err);
   }
 };
+
+export const verifyEmail = async (req, res, next) => {
+  try {
+    const { email, code } = req.body;
+
+    await authServices.verifyEmail(email, code);
+
+    successResponse({ res, message: "user verified successfully" });
+  } catch (err) {
+    next(err);
+  }
+};

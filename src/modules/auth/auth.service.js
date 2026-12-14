@@ -1,8 +1,11 @@
 import hashPassword from "../../lib/utils/hashing/hashPassword.js";
+import { OtpPurposeEnum } from "../../lib/enum/otp.enum.js";
 import createOTP from "../../lib/utils/otp/createOtp.js";
 import generateOtp from "../../lib/utils/otp/generateOtp.js";
+import getOtp from "../../lib/utils/otp/getOtp.js";
 import AppError from "../../pkg/error/error.js";
 import * as authRepo from "./auth.repo.js";
+import deleteOtp from "../../lib/utils/otp/deleteOtp.js";
 
 export const signup = async (userData) => {
   const userExist = await authRepo.findUserByEmail(userData.email);
@@ -17,9 +20,13 @@ export const signup = async (userData) => {
 
   const OTP = await generateOtp();
 
-  await createOTP({ email: userData.email, code: OTP });
+  await createOTP({
+    email: userData.email,
+    code: OTP,
+    purpose: OtpPurposeEnum.VERIFY_EMAIL,
+  });
 
-  return createdUser
+  return createdUser;
 };
 
 export const verifyEmail = async (email, code) => {
@@ -32,4 +39,20 @@ export const verifyEmail = async (email, code) => {
   if (userExist.emailVerifiedAt !== null) {
     throw new AppError("Email already verified", 409);
   }
+
+  const storedOtp = await getOtp(email, OtpPurposeEnum.VERIFY_EMAIL);
+
+  if (!storedOtp) throw new AppError("OTP expired", 404);
+
+  const matchesOTP = code == storedOtp;
+
+  if (!matchesOTP) throw new AppError("Invalid OTP", 400);
+
+  const user = await authRepo.updateUserByEmail(email, {
+    emailVerifiedAt: Date.now(),
+  });
+
+  if (user) deleteOtp(email, OtpPurposeEnum.VERIFY_EMAIL);
+
+  return user;
 };

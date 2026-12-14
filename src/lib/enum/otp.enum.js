@@ -1,0 +1,5 @@
+export const OtpPurposeEnum = {
+  VERIFY_EMAIL: "VERIFY_EMAIL",
+  RESET_PASSWORD: "RESET_PASSWORD",
+  TWO_FACTOR_AUTH: "TWO_FACTOR_AUTH",
+};

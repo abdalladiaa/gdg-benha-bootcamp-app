@@ -25,3 +25,16 @@ export const signupDto = z
     path: ["confirmPassword"],
     message: "Passwords do not match.",
   });
+
+export const verifyEmailDto = z.object({
+  email: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .email("Please provide a valid email address."),
+  code: z.coerce
+    .number()
+    .int("OTP must contain 6 digits.")
+    .min(100000, "OTP must contain 6 digits.")
+    .max(999999, "OTP must contain 6 digits."),
+});

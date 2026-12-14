@@ -16,8 +16,8 @@ app.use(express.json());
 await dbConnection();
 
 //application routing
-app.use("/auth", authRouter);
-app.use("/user", userRouter);
+app.use("/api/v1/auth", authRouter);
+app.use("/api/v1/user", userRouter);
 
 //invalid routing
 app.use(notFoundMiddleware);

@@ -1,6 +1,6 @@
 import cacheClient from "../../cache/init.js";
-import { otpVerifyEmailKey } from "../cache/otpVerifyEmailKey.js";
+import { otpKey } from "../cache/otpKey.js";
 
-export default async function deleteOtpByEmail(email) {
-  return await cacheClient.del(otpVerifyEmailKey(email));
+export default async function deleteOtp(email, purpose) {
+  return await cacheClient.del(otpKey(email, purpose));
 }
