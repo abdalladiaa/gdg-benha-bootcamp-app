@@ -27,6 +27,9 @@ const env = {
     refreshSecret: process.env.JWT_REFRESH_SECRET || "",
     refreshExpiresIn: Number(process.env.JWT_REFRESH_EXPIRES_IN),
   },
+  redis:{
+    url:process.env.REDIS_URL
+  }
 };
 
 export default env;
