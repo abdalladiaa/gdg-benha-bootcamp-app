@@ -1,4 +1,5 @@
-import hashPassword from "../../lib/utils/hashing/hashPassword.js";
+import hash from "../../lib/utils/hashing/hash.js";
+import compareHash from "../../lib/utils/hashing/compareHash.js";
 import { OtpPurposeEnum } from "../../lib/enum/otp.enum.js";
 import { newOtpTemplate } from "../../template/otp.template.js";
 import cacheClient from "../../lib/cache/init.js";
@@ -18,7 +19,7 @@ export const signup = async (userData) => {
     throw new AppError("user is already exist", 409);
   }
 
-  userData.password = await hashPassword(userData.password);
+  userData.password = await hash(userData.password);
 
   const createdUser = await authRepo.createUser(userData);
 
@@ -42,7 +43,7 @@ export const verifyEmail = async (email, code) => {
 
   if (!storedOtp) throw new AppError("OTP expired", 404);
 
-  const matchesOTP = code == storedOtp;
+  const matchesOTP = await compareHash(String(code), storedOtp);
 
   if (!matchesOTP) throw new AppError("Invalid OTP", 400);
 
@@ -61,10 +62,11 @@ export const sendOtp = async (email, purpose) => {
     throw new AppError("Invalid OTP purpose", 400);
   }
   const code = await generateOtp();
+  const hashedCode = await hash(String(code));
 
   await cacheClient.set(
     otpKey(email, purpose),
-    code,
+    hashedCode,
     emailOTPExpiresIn,
   );
 
