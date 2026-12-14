@@ -1,0 +1,27 @@
+import { z } from "zod";
+import { GenderEnum } from "../../lib/enum/user.enum.js";
+
+export const signupDto = z
+  .object({
+    name: z
+      .string()
+      .trim()
+      .min(2, "Name must be at least 2 characters.")
+      .max(80, "Name cannot exceed 80 characters."),
+    email: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .email("Please provide a valid email address."),
+    password: z.string().min(8, "Password must be at least 8 characters."),
+    confirmPassword: z.string(),
+    phone: z
+      .string()
+      .regex(/^01[0125]\d{8}$/, "Phone number must be a valid Egyptian mobile number.")
+      .optional(),
+    gender: z.enum(Object.values(GenderEnum)).optional(),
+  })
+  .refine((data) => data.password === data.confirmPassword, {
+    path: ["confirmPassword"],
+    message: "Passwords do not match.",
+  });
