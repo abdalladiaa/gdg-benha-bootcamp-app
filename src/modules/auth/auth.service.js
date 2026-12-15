@@ -24,11 +24,11 @@ export const signup = async (userData) => {
 
   userData.password = await hash(userData.password);
 
-  const createdUser = await authRepo.createUser(userData);
+  await authRepo.createUser(userData);
 
   await sendOtp(userData.email, OtpPurposeEnum.VERIFY_EMAIL);
 
-  return createdUser;
+  return;
 };
 
 export const login = async (userData) => {
@@ -36,6 +36,7 @@ export const login = async (userData) => {
   const userExist = await authRepo.findUserByEmail(email, {
     includePassword: true,
   });
+
   if (!userExist) throw new AppError("Invalid email or password", 401);
   if (userExist.isDeleted) throw new AppError("Account deleted", 403);
 
@@ -51,6 +52,7 @@ export const login = async (userData) => {
     {
       id: userExist._id,
       role: userExist.role,
+      email: userExist.email,
       jti,
     },
     TokenEnum.AccessToken,
@@ -60,6 +62,7 @@ export const login = async (userData) => {
     {
       id: userExist._id,
       role: userExist.role,
+      email: userExist.email,
       jti,
     },
     TokenEnum.RefreshToken,
@@ -67,7 +70,10 @@ export const login = async (userData) => {
 
   await authRepo.updateUserByEmail(userData.email, { lastLoginAt: new Date() });
 
-  return { accessToken, refreshToken };
+  const safeUser = userExist.toObject();
+  delete safeUser.password;
+
+  return { accessToken, refreshToken, user: safeUser };
 };
 
 export const verifyEmail = async (email, code) => {
@@ -132,7 +138,7 @@ export const resendVerificationOtp = async (email) => {
 export const sendForgetPasswordOTP = async (email) => {
   const userExist = await authRepo.findUserByEmail(email);
 
-  if (!userExist) throw new AppError("User not found");
+  if (!userExist) throw new AppError("User not found", 404);
 
   await sendOtp(email, OtpPurposeEnum.RESET_PASSWORD);
 
