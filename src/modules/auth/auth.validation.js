@@ -7,6 +7,20 @@ const emailSchema = z
   .toLowerCase()
   .email("Please provide a valid email address.");
 
+const phoneSchema = z
+  .string()
+  .regex(
+    /^01[0125]\d{8}$/,
+    "Phone number must be a valid Egyptian mobile number.",
+  )
+  .optional();
+
+const OTPSchema = z.coerce
+  .number()
+  .int("OTP must contain 6 digits.")
+  .min(100000, "OTP must contain 6 digits.")
+  .max(999999, "OTP must contain 6 digits.");
+
 export const signupDto = z
   .object({
     name: z
@@ -17,10 +31,7 @@ export const signupDto = z
     email: emailSchema,
     password: z.string().min(8, "Password must be at least 8 characters."),
     confirmPassword: z.string(),
-    phone: z
-      .string()
-      .regex(/^01[0125]\d{8}$/, "Phone number must be a valid Egyptian mobile number.")
-      .optional(),
+    phone: phoneSchema,
     gender: z.enum(Object.values(GenderEnum)).optional(),
   })
   .refine((data) => data.password === data.confirmPassword, {
@@ -30,15 +41,17 @@ export const signupDto = z
 
 export const verifyEmailDto = z.object({
   email: emailSchema,
-  code: z.coerce
-    .number()
-    .int("OTP must contain 6 digits.")
-    .min(100000, "OTP must contain 6 digits.")
-    .max(999999, "OTP must contain 6 digits."),
+  code: OTPSchema,
 });
 
-export const resendVerificationOtpDto = z.object({
+export const emailDto = z.object({
   email: emailSchema,
+});
+
+export const resetPasswordDto = z.object({
+  email: emailSchema,
+  code: OTPSchema,
+  newPassword: z.string().min(8, "Password must be at least 8 characters."),
 });
 
 export const loginDto = z.object({

@@ -1,8 +1,9 @@
 import { Router } from "express";
 import { validateDto } from "../../middleware/validation.middleware.js";
 import {
+  emailDto,
   loginDto,
-  resendVerificationOtpDto,
+  resetPasswordDto,
   signupDto,
   verifyEmailDto,
 } from "./auth.validation.js";
@@ -21,9 +22,23 @@ authRouter.patch(
 authRouter.post(
   "/resend-verification",
   limiterMiddleWare({ limit: 3, windowMs: toMs(3, "minute") }),
-  validateDto(resendVerificationOtpDto),
+  validateDto(emailDto),
   authController.resendVerificationOtp,
 );
 authRouter.post("/login", validateDto(loginDto), authController.login);
+
+authRouter.post(
+  "/forgot-password",
+  limiterMiddleWare({ limit: 3, windowMs: toMs(3, "minute") }),
+  validateDto(emailDto),
+  authController.sendForgetPasswordOTP,
+);
+
+authRouter.patch(
+  "/reset-password",
+  limiterMiddleWare({ limit: 5, windowMs: toMs(3, "minute") }),
+  validateDto(resetPasswordDto),
+  authController.resetPassword,
+);
 
 export default authRouter;

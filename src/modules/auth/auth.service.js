@@ -128,3 +128,34 @@ export const resendVerificationOtp = async (email) => {
 
   return;
 };
+
+export const sendForgetPasswordOTP = async (email) => {
+  const userExist = await authRepo.findUserByEmail(email);
+
+  if (!userExist) throw new AppError("User not found");
+
+  await sendOtp(email, OtpPurposeEnum.RESET_PASSWORD);
+
+  return;
+};
+
+export const resetPassword = async (resetPasswordData) => {
+  const { email, code, newPassword } = resetPasswordData;
+  const user = await authRepo.findUserByEmail(email);
+  if (!user) throw new AppError("User not found", 404);
+
+  const storedOtp = await getOtp(email, OtpPurposeEnum.RESET_PASSWORD);
+  if (!storedOtp) throw new AppError("OTP expired", 404);
+
+  const matchesOTP = await compareHash(String(code), storedOtp);
+  if (!matchesOTP) throw new AppError("Invalid OTP", 400);
+
+  const hashed = await hash(newPassword);
+
+  await authRepo.updateUserByEmail(email, {
+    password: hashed,
+    passwordChangedAt: new Date(),
+  });
+
+  await deleteOtp(email, OtpPurposeEnum.RESET_PASSWORD);
+};

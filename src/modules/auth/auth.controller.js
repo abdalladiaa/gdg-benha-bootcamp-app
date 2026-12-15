@@ -53,3 +53,24 @@ export const login = async (req, res, next) => {
     next(err);
   }
 };
+
+export const sendForgetPasswordOTP = async (req, res, next) => {
+  try {
+    const { email } = req.body;
+    await authServices.sendForgetPasswordOTP(email);
+
+    successResponse({ res, message: "OTP sent successfully" });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const resetPassword = async (req, res, next) => {
+  try {
+    await authServices.resetPassword(req.body);
+
+    successResponse({ res, message: "Password reset successfully" });
+  } catch (err) {
+    next(err);
+  }
+};
