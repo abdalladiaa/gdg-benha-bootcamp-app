@@ -21,7 +21,7 @@ authRouter.post(
 );
 authRouter.patch(
   "/verify-email",
-  limiterMiddleWare(),
+  limiterMiddleWare({ limit: 10, windowMs: toMs(15, "minute") }),
   validateDto(verifyEmailDto),
   authController.verifyEmail,
 );

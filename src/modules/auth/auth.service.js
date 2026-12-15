@@ -15,7 +15,7 @@ import getOtpAttempts from "../../lib/utils/otp/getOtpAttempts.js";
 import incrementOtpAttempts from "../../lib/utils/otp/incrementOtpAttempts.js";
 import AppError from "../../pkg/error/error.js";
 import * as authRepo from "./auth.repo.js";
-import deleteOtp from "../../lib/utils/otp/deleteOtp.js";
+import deleteOtp, { deleteOtpAttempts } from "../../lib/utils/otp/deleteOtp.js";
 import { generateRandomUUID } from "../../lib/utils/random/random.js";
 import generateToken from "../../lib/utils/token/generate-token.js";
 import { TokenEnum } from "../../lib/enum/token.enum.js";
@@ -88,11 +88,15 @@ export const verifyEmail = async (email, code) => {
     throw new AppError("user not found", 404);
   }
 
+  if (userExist.isDeleted) throw new AppError("Account deleted", 403);
+
   if (userExist.emailVerifiedAt !== null) {
     throw new AppError("Email already verified", 409);
   }
 
   const storedOtp = await getOtp(email, OtpPurposeEnum.VERIFY_EMAIL);
+
+  if (!storedOtp) throw new AppError("OTP expired", 404);
 
   const attempts = await getOtpAttempts(email, OtpPurposeEnum.VERIFY_EMAIL);
 
@@ -100,8 +104,6 @@ export const verifyEmail = async (email, code) => {
     await deleteOtp(email, OtpPurposeEnum.VERIFY_EMAIL);
     throw new AppError("Too many attempts, please request a new code", 429);
   }
-
-  if (!storedOtp) throw new AppError("OTP expired", 404);
 
   const matchesOTP = await compareHash(String(code), storedOtp);
 
@@ -140,6 +142,8 @@ export const sendOtp = async (email, purpose) => {
 
   await cacheClient.set(otpKey(email, purpose), hashedCode, emailOTPExpiresIn);
 
+  await deleteOtpAttempts(email, purpose);
+
   const template = newOtpTemplate({ otp: code });
   sendEmailEvent.emit("send-email", {
     to: email,
@@ -175,8 +179,11 @@ export const resetPassword = async (resetPasswordData) => {
   const { email, code, newPassword } = resetPasswordData;
   const user = await authRepo.findUserByEmail(email);
   if (!user) throw new AppError("User not found", 404);
+  if (user.isDeleted) throw new AppError("Account deleted", 403);
 
   const storedOtp = await getOtp(email, OtpPurposeEnum.RESET_PASSWORD);
+
+  if (!storedOtp) throw new AppError("OTP expired", 404);
 
   const attempts = await getOtpAttempts(email, OtpPurposeEnum.RESET_PASSWORD);
 
@@ -184,8 +191,6 @@ export const resetPassword = async (resetPasswordData) => {
     await deleteOtp(email, OtpPurposeEnum.RESET_PASSWORD);
     throw new AppError("Too many attempts, please request a new code", 429);
   }
-
-  if (!storedOtp) throw new AppError("OTP expired", 404);
 
   const matchesOTP = await compareHash(String(code), storedOtp);
   if (!matchesOTP) {
