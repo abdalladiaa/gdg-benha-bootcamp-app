@@ -7,3 +7,7 @@ export default async function deleteOtp(email, purpose) {
     cacheClient.del(otpAttemptsKey(email, purpose)),
   ]);
 }
+
+export async function deleteOtpAttempts(email, purpose) {
+  return await cacheClient.del(otpAttemptsKey(email, purpose));
+}
