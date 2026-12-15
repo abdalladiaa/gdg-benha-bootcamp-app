@@ -3,8 +3,8 @@ import { toMs } from "../lib/utils/time/time.js";
 import AppError from "../pkg/error/error.js";
 
 const limiterMiddleWare = ({
-  limit = 2,
-  windowMs = toMs(1, "minute"),
+  limit = 3,
+  windowMs = toMs(2, "minute"),
 } = {}) => {
   return rateLimit({
     limit,

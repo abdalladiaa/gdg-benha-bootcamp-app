@@ -13,9 +13,15 @@ import { toMs } from "../../lib/utils/time/time.js";
 
 const authRouter = Router();
 
-authRouter.post("/signup", validateDto(signupDto), authController.signup);
+authRouter.post(
+  "/signup",
+  limiterMiddleWare(),
+  validateDto(signupDto),
+  authController.signup,
+);
 authRouter.patch(
   "/verify-email",
+  limiterMiddleWare(),
   validateDto(verifyEmailDto),
   authController.verifyEmail,
 );
@@ -25,7 +31,12 @@ authRouter.post(
   validateDto(emailDto),
   authController.resendVerificationOtp,
 );
-authRouter.post("/login", validateDto(loginDto), authController.login);
+authRouter.post(
+  "/login",
+  limiterMiddleWare({ limit: 3, windowMs: toMs(3, "minute") }),
+  validateDto(loginDto),
+  authController.login,
+);
 
 authRouter.post(
   "/forgot-password",

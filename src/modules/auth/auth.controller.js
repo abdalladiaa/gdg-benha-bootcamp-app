@@ -39,7 +39,8 @@ export const resendVerificationOtp = async (req, res, next) => {
 export const login = async (req, res, next) => {
   try {
     const userData = req.body;
-    const { accessToken, refreshToken } = await authServices.login(userData);
+    const { accessToken, refreshToken, user } =
+      await authServices.login(userData);
 
     successResponse({
       res,
@@ -47,6 +48,7 @@ export const login = async (req, res, next) => {
       data: {
         accessToken,
         refreshToken,
+        user,
       },
     });
   } catch (err) {
