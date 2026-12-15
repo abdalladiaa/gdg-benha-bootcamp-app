@@ -56,6 +56,32 @@ export const login = async (req, res, next) => {
   }
 };
 
+export const refreshToken = async (req, res, next) => {
+  try {
+    const { refreshToken } = req.body;
+
+    const tokens = await authServices.refresh(refreshToken);
+
+    successResponse({
+      res,
+      message: "token refreshed successfully",
+      data: tokens,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+export const logout = async (req, res, next) => {
+  try {
+    await authServices.logout(req.user, req.auth?.jti);
+
+    successResponse({ res, message: "user logged out successfully" });
+  } catch (err) {
+    next(err);
+  }
+};
+
 export const sendForgetPasswordOTP = async (req, res, next) => {
   try {
     const { email } = req.body;

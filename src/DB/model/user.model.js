@@ -83,6 +83,21 @@ const userSchema = new mongoose.Schema(
       default: null,
     },
 
+    isDisabled: {
+      type: Boolean,
+      default: false,
+    },
+
+    disabledAt: {
+      type: Date,
+      default: null,
+    },
+
+    tokenVersion: {
+      type: Number,
+      default: 0,
+    },
+
     // Authentication Information
 
     emailVerifiedAt: {

@@ -58,3 +58,7 @@ export const loginDto = z.object({
   email: emailSchema,
   password: z.string().min(1, "Password is required."),
 });
+
+export const refreshTokenDto = z.object({
+  refreshToken: z.string().min(1, "Refresh token is required."),
+});

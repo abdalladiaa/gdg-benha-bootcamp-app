@@ -3,12 +3,14 @@ import { validateDto } from "../../middleware/validation.middleware.js";
 import {
   emailDto,
   loginDto,
+  refreshTokenDto,
   resetPasswordDto,
   signupDto,
   verifyEmailDto,
 } from "./auth.validation.js";
 import * as authController from "./auth.controller.js";
 import limiterMiddleWare from "../../middleware/rate-limiter.middleware.js";
+import authMiddleware from "../../middleware/auth.middleware.js";
 import { toMs } from "../../lib/utils/time/time.js";
 
 const authRouter = Router();
@@ -37,6 +39,15 @@ authRouter.post(
   validateDto(loginDto),
   authController.login,
 );
+
+authRouter.post(
+  "/refresh",
+  limiterMiddleWare({ limit: 10, windowMs: toMs(15, "minute") }),
+  validateDto(refreshTokenDto),
+  authController.refreshToken,
+);
+
+authRouter.post("/logout", authMiddleware, authController.logout);
 
 authRouter.post(
   "/forgot-password",

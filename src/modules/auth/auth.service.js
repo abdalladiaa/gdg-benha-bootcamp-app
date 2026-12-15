@@ -18,7 +18,13 @@ import * as authRepo from "./auth.repo.js";
 import deleteOtp, { deleteOtpAttempts } from "../../lib/utils/otp/deleteOtp.js";
 import { generateRandomUUID } from "../../lib/utils/random/random.js";
 import generateToken from "../../lib/utils/token/generate-token.js";
+import verifyToken from "../../lib/utils/token/verify-token.js";
 import { TokenEnum } from "../../lib/enum/token.enum.js";
+import { refreshSessionKey } from "../../lib/utils/cache/tokenKey.js";
+import env from "../../lib/config/config.js";
+
+// Used to keep login timing similar when the email does not exist.
+const dummyPasswordHash = await hash("not-a-real-password");
 
 export const signup = async (userData) => {
   const userExist = await authRepo.findUserByEmail(userData.email);
@@ -36,42 +42,52 @@ export const signup = async (userData) => {
   return;
 };
 
+const issueTokens = async (user) => {
+  const jti = generateRandomUUID();
+  const tokenVersion = user.tokenVersion ?? 0;
+
+  const payload = {
+    id: user._id,
+    role: user.role,
+    email: user.email,
+    tokenVersion,
+    jti,
+  };
+
+  const accessToken = generateToken(payload, TokenEnum.AccessToken);
+  const refreshToken = generateToken(payload, TokenEnum.RefreshToken);
+
+  await cacheClient.set(
+    refreshSessionKey(jti),
+    { userId: String(user._id), tokenVersion },
+    env.jwt.refreshExpiresIn,
+  );
+
+  return { accessToken, refreshToken };
+};
+
 export const login = async (userData) => {
   const { email, password } = userData;
   const userExist = await authRepo.findUserByEmail(email, {
     includePassword: true,
   });
 
-  if (!userExist) throw new AppError("Invalid email or password", 401);
+  const matchesPassword = await compareHash(
+    password,
+    userExist?.password ?? dummyPasswordHash,
+  );
+
+  if (!userExist || !matchesPassword) {
+    throw new AppError("Invalid email or password", 401);
+  }
+
   if (userExist.isDeleted) throw new AppError("Account deleted", 403);
+  if (userExist.isDisabled) throw new AppError("Account disabled", 403);
 
   if (userExist.emailVerifiedAt === null)
     throw new AppError("Please verify your email first", 403);
 
-  const matchesPassword = await compareHash(password, userExist.password);
-  if (!matchesPassword) throw new AppError("Invalid email or password", 401);
-
-  const jti = generateRandomUUID();
-
-  const accessToken = generateToken(
-    {
-      id: userExist._id,
-      role: userExist.role,
-      email: userExist.email,
-      jti,
-    },
-    TokenEnum.AccessToken,
-  );
-
-  const refreshToken = generateToken(
-    {
-      id: userExist._id,
-      role: userExist.role,
-      email: userExist.email,
-      jti,
-    },
-    TokenEnum.RefreshToken,
-  );
+  const { accessToken, refreshToken } = await issueTokens(userExist);
 
   await authRepo.updateUserByEmail(userData.email, { lastLoginAt: new Date() });
 
@@ -79,6 +95,68 @@ export const login = async (userData) => {
   delete safeUser.password;
 
   return { accessToken, refreshToken, user: safeUser };
+};
+
+export const refresh = async (refreshToken) => {
+  const decoded = verifyToken(refreshToken, TokenEnum.RefreshToken);
+
+  if (!decoded.id || !decoded.jti) {
+    throw new AppError("Invalid refresh token", 401);
+  }
+
+  const sessionKey = refreshSessionKey(decoded.jti);
+  const user = await authRepo.findUserById(decoded.id);
+
+  if (!user) throw new AppError("Invalid refresh token", 401);
+  if (user.isDeleted) throw new AppError("Account deleted", 403);
+  if (user.isDisabled) throw new AppError("Account disabled", 403);
+
+  if (decoded.role !== user.role) {
+    await cacheClient.del(sessionKey);
+    throw new AppError("Refresh token is no longer valid", 401);
+  }
+
+  if ((decoded.tokenVersion ?? 0) !== (user.tokenVersion ?? 0)) {
+    await cacheClient.del(sessionKey);
+    throw new AppError("Refresh token is no longer valid", 401);
+  }
+
+  const session = await cacheClient.get(sessionKey);
+
+  if (!session || session.userId !== String(decoded.id)) {
+    // A valid signature with no matching session means this token was
+    // rotated, revoked, or replayed. Revoke the whole token family.
+    await authRepo.incrementTokenVersion(user._id);
+    throw new AppError("Refresh token has already been used", 401);
+  }
+
+  if (Number(session.tokenVersion ?? 0) !== (decoded.tokenVersion ?? 0)) {
+    await cacheClient.del(sessionKey);
+    await authRepo.incrementTokenVersion(user._id);
+    throw new AppError("Refresh token is no longer valid", 401);
+  }
+
+  const deleted = await cacheClient.del(sessionKey);
+
+  if (!deleted) {
+    throw new AppError("Refresh token has already been used", 401);
+  }
+
+  return await issueTokens(user);
+};
+
+export const logout = async (user, jti) => {
+  // Invalidate every token first. This also makes refresh tokens fail even if
+  // Redis is unavailable and the session key cannot be deleted.
+  await authRepo.incrementTokenVersion(user._id);
+
+  if (!jti) return;
+
+  try {
+    await cacheClient.del(refreshSessionKey(jti));
+  } catch {
+    // tokenVersion already revokes all refresh tokens.
+  }
 };
 
 export const verifyEmail = async (email, code) => {
@@ -212,6 +290,7 @@ export const resetPassword = async (resetPasswordData) => {
   await authRepo.updateUserByEmail(email, {
     password: hashed,
     passwordChangedAt: new Date(),
+    $inc: { tokenVersion: 1 },
   });
 
   await deleteOtp(email, OtpPurposeEnum.RESET_PASSWORD);
