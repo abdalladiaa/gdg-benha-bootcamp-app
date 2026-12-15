@@ -3,11 +3,16 @@ import compareHash from "../../lib/utils/hashing/compareHash.js";
 import { OtpPurposeEnum } from "../../lib/enum/otp.enum.js";
 import { newOtpTemplate } from "../../template/otp.template.js";
 import cacheClient from "../../lib/cache/init.js";
-import { emailOTPExpiresIn } from "../../lib/constants/constants.js";
+import {
+  emailOTPExpiresIn,
+  otpMaxAttempts,
+} from "../../lib/constants/constants.js";
 import { otpKey } from "../../lib/utils/cache/otpKey.js";
 import { sendEmailEvent } from "../../lib/utils/mail/send-mail.js";
 import generateOtp from "../../lib/utils/otp/generateOtp.js";
 import getOtp from "../../lib/utils/otp/getOtp.js";
+import getOtpAttempts from "../../lib/utils/otp/getOtpAttempts.js";
+import incrementOtpAttempts from "../../lib/utils/otp/incrementOtpAttempts.js";
 import AppError from "../../pkg/error/error.js";
 import * as authRepo from "./auth.repo.js";
 import deleteOtp from "../../lib/utils/otp/deleteOtp.js";
@@ -89,17 +94,38 @@ export const verifyEmail = async (email, code) => {
 
   const storedOtp = await getOtp(email, OtpPurposeEnum.VERIFY_EMAIL);
 
+  const attempts = await getOtpAttempts(email, OtpPurposeEnum.VERIFY_EMAIL);
+
+  if (attempts >= otpMaxAttempts) {
+    await deleteOtp(email, OtpPurposeEnum.VERIFY_EMAIL);
+    throw new AppError("Too many attempts, please request a new code", 429);
+  }
+
   if (!storedOtp) throw new AppError("OTP expired", 404);
 
   const matchesOTP = await compareHash(String(code), storedOtp);
 
-  if (!matchesOTP) throw new AppError("Invalid OTP", 400);
+  if (!matchesOTP) {
+    const nextAttempts = await incrementOtpAttempts(
+      email,
+      OtpPurposeEnum.VERIFY_EMAIL,
+    );
+
+    if (nextAttempts >= otpMaxAttempts) {
+      await deleteOtp(email, OtpPurposeEnum.VERIFY_EMAIL);
+      throw new AppError("Too many attempts, please request a new code", 429);
+    }
+
+    throw new AppError("Invalid OTP", 400);
+  }
 
   const user = await authRepo.updateUserByEmail(email, {
     emailVerifiedAt: new Date(),
   });
 
-  if (user) await deleteOtp(email, OtpPurposeEnum.VERIFY_EMAIL);
+  if (user) {
+    await deleteOtp(email, OtpPurposeEnum.VERIFY_EMAIL);
+  }
 
   return user;
 };
@@ -151,10 +177,30 @@ export const resetPassword = async (resetPasswordData) => {
   if (!user) throw new AppError("User not found", 404);
 
   const storedOtp = await getOtp(email, OtpPurposeEnum.RESET_PASSWORD);
+
+  const attempts = await getOtpAttempts(email, OtpPurposeEnum.RESET_PASSWORD);
+
+  if (attempts >= otpMaxAttempts) {
+    await deleteOtp(email, OtpPurposeEnum.RESET_PASSWORD);
+    throw new AppError("Too many attempts, please request a new code", 429);
+  }
+
   if (!storedOtp) throw new AppError("OTP expired", 404);
 
   const matchesOTP = await compareHash(String(code), storedOtp);
-  if (!matchesOTP) throw new AppError("Invalid OTP", 400);
+  if (!matchesOTP) {
+    const nextAttempts = await incrementOtpAttempts(
+      email,
+      OtpPurposeEnum.RESET_PASSWORD,
+    );
+
+    if (nextAttempts >= otpMaxAttempts) {
+      await deleteOtp(email, OtpPurposeEnum.RESET_PASSWORD);
+      throw new AppError("Too many attempts, please request a new code", 429);
+    }
+
+    throw new AppError("Invalid OTP", 400);
+  }
 
   const hashed = await hash(newPassword);
 
