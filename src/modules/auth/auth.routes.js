@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { validateDto } from "../../middleware/validation.middleware.js";
 import {
+  loginDto,
   resendVerificationOtpDto,
   signupDto,
   verifyEmailDto,
@@ -23,5 +24,6 @@ authRouter.post(
   validateDto(resendVerificationOtpDto),
   authController.resendVerificationOtp,
 );
+authRouter.post("/login", validateDto(loginDto), authController.login);
 
 export default authRouter;

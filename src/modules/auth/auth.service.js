@@ -11,6 +11,9 @@ import getOtp from "../../lib/utils/otp/getOtp.js";
 import AppError from "../../pkg/error/error.js";
 import * as authRepo from "./auth.repo.js";
 import deleteOtp from "../../lib/utils/otp/deleteOtp.js";
+import { generateRandomUUID } from "../../lib/utils/random/random.js";
+import generateToken from "../../lib/utils/token/generate-token.js";
+import { TokenEnum } from "../../lib/enum/token.enum.js";
 
 export const signup = async (userData) => {
   const userExist = await authRepo.findUserByEmail(userData.email);
@@ -26,6 +29,45 @@ export const signup = async (userData) => {
   await sendOtp(userData.email, OtpPurposeEnum.VERIFY_EMAIL);
 
   return createdUser;
+};
+
+export const login = async (userData) => {
+  const { email, password } = userData;
+  const userExist = await authRepo.findUserByEmail(email, {
+    includePassword: true,
+  });
+  if (!userExist) throw new AppError("Invalid email or password", 401);
+  if (userExist.isDeleted) throw new AppError("Account deleted", 403);
+
+  if (userExist.emailVerifiedAt === null)
+    throw new AppError("Please verify your email first", 403);
+
+  const matchesPassword = await compareHash(password, userExist.password);
+  if (!matchesPassword) throw new AppError("Invalid email or password", 401);
+
+  const jti = generateRandomUUID();
+
+  const accessToken = generateToken(
+    {
+      id: userExist._id,
+      role: userExist.role,
+      jti,
+    },
+    TokenEnum.AccessToken,
+  );
+
+  const refreshToken = generateToken(
+    {
+      id: userExist._id,
+      role: userExist.role,
+      jti,
+    },
+    TokenEnum.RefreshToken,
+  );
+
+  await authRepo.updateUserByEmail(userData.email, { lastLoginAt: new Date() });
+
+  return { accessToken, refreshToken };
 };
 
 export const verifyEmail = async (email, code) => {
@@ -48,7 +90,7 @@ export const verifyEmail = async (email, code) => {
   if (!matchesOTP) throw new AppError("Invalid OTP", 400);
 
   const user = await authRepo.updateUserByEmail(email, {
-    emailVerifiedAt: Date.now(),
+    emailVerifiedAt: new Date(),
   });
 
   if (user) await deleteOtp(email, OtpPurposeEnum.VERIFY_EMAIL);
@@ -64,11 +106,7 @@ export const sendOtp = async (email, purpose) => {
   const code = await generateOtp();
   const hashedCode = await hash(String(code));
 
-  await cacheClient.set(
-    otpKey(email, purpose),
-    hashedCode,
-    emailOTPExpiresIn,
-  );
+  await cacheClient.set(otpKey(email, purpose), hashedCode, emailOTPExpiresIn);
 
   const template = newOtpTemplate({ otp: code });
   sendEmailEvent.emit("send-email", {

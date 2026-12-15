@@ -4,8 +4,12 @@ export async function createUser(userData) {
   return await User.create(userData);
 }
 
-export async function findUserByEmail(email) {
-  return await User.findOne({ email });
+export async function findUserByEmail(email, { includePassword = false } = {}) {
+  const query = User.findOne({ email });
+
+  if (includePassword) query.select("+password");
+
+  return await query;
 }
 
 export async function updateUserByEmail(email, updateData) {

@@ -40,3 +40,8 @@ export const verifyEmailDto = z.object({
 export const resendVerificationOtpDto = z.object({
   email: emailSchema,
 });
+
+export const loginDto = z.object({
+  email: emailSchema,
+  password: z.string().min(1, "Password is required."),
+});
